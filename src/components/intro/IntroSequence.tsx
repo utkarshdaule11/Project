@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import { Volume2, VolumeX, FastForward, Play, Sparkles } from "lucide-react";
 import { INTRO_TIMING, INTRO_COPY } from "./introConfig";
 import { IntroCurtain } from "./IntroCurtain";
-import { IntroRoad } from "./IntroRoad";
-import { IntroCounter } from "./IntroCounter";
-import { VehicleType, VEHICLE_OPTIONS } from "@/hooks/useVehicleChoice";
-import { VehicleGraphic } from "@/components/ui/VehicleGraphic";
-import { Volume2, VolumeX, FastForward, ArrowRight, Sparkles } from "lucide-react";
+import { VehicleType } from "@/hooks/useVehicleChoice";
 
 interface IntroSequenceProps {
   vehicle?: VehicleType;
@@ -17,88 +15,204 @@ interface IntroSequenceProps {
 }
 
 export function IntroSequence({
-  vehicle = "suv",
-  onSelectVehicle,
-  onEnterWithAudio,
+  // Preserved for page.tsx prop compatibility; vehicle selection is housed on the homepage HUD
+  vehicle: _vehicle,
+  onSelectVehicle: _onSelectVehicle,
+  onEnterWithAudio: _onEnterWithAudio,
 }: IntroSequenceProps) {
   const [shouldShow, setShouldShow] = useState<boolean>(false);
   const [isExiting, setIsExiting] = useState<boolean>(false);
-  const [titleVisible, setTitleVisible] = useState<boolean>(false);
-  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
-  const [isMobile, setIsMobile] = useState<boolean>(false);
   const [videoReady, setVideoReady] = useState<boolean>(false);
-  const primaryBtnRef = useRef<HTMLButtonElement>(null);
+  const [isMuted, setIsMuted] = useState<boolean>(true);
+  const [playbackProgress, setPlaybackProgress] = useState<number>(0);
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(10.0);
+  const [autoplayBlocked, setAutoplayBlocked] = useState<boolean>(false);
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
+  const [titleVisible, setTitleVisible] = useState<boolean>(false);
 
-  const handleDismiss = useCallback((enableAudio = false) => {
-    if (enableAudio && onEnterWithAudio) {
-      onEnterWithAudio();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const skipBtnRef = useRef<HTMLButtonElement>(null);
+
+  /**
+   * Dismiss the intro curtain and cleanly hand over to homepage.
+   * Note: Web Audio synthesizer is NOT auto-started here to honor explicit user control.
+   */
+  const handleDismiss = useCallback(() => {
+    // 1. Immediately pause and mute the intro video
+    if (videoRef.current) {
+      try {
+        videoRef.current.pause();
+        videoRef.current.muted = true;
+      } catch {
+        // Ignore media cleanup errors
+      }
     }
+
+    // 2. Begin smooth curtain exit animation
     setIsExiting(true);
+
+    // 3. Persist session completion
     try {
       sessionStorage.setItem(INTRO_TIMING.sessionKey, "true");
     } catch {
       // Ignore storage restrictions
     }
-  }, [onEnterWithAudio]);
-
-  useEffect(() => {
-    if (!isExiting) return;
-    const fallback = setTimeout(() => {
-      setShouldShow(false);
-    }, (INTRO_TIMING.curtainSlideDuration + 0.1) * 1000);
-    return () => clearTimeout(fallback);
-  }, [isExiting]);
-
-  const triggerReplay = useCallback(() => {
-    setIsExiting(false);
-    setTitleVisible(true);
-    setShouldShow(true);
   }, []);
 
+  /**
+   * Replay listener callback: Resets video and re-opens full-screen intro curtain.
+   * Persistent in React fiber tree even after component rendered null.
+   */
+  const triggerReplay = useCallback(() => {
+    setIsExiting(false);
+    setPlaybackProgress(0);
+    setCurrentTime(0);
+    setAutoplayBlocked(false);
+    setTitleVisible(true);
+    setShouldShow(true);
+
+    if (videoRef.current) {
+      try {
+        videoRef.current.currentTime = 0;
+        videoRef.current.muted = true;
+        setIsMuted(true);
+        void videoRef.current.play().catch(() => {
+          setAutoplayBlocked(true);
+        });
+      } catch {
+        // Fallback
+      }
+    }
+  }, []);
+
+  // Listen for replay requests dispatched by HeroSection or HUD
   useEffect(() => {
     const onReplay = () => triggerReplay();
     window.addEventListener("nh44-replay-intro", onReplay);
     return () => window.removeEventListener("nh44-replay-intro", onReplay);
   }, [triggerReplay]);
 
+  // Initial session check, deep link verification & keyboard handler
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("skipIntro") === "1") return;
 
+      const hash = window.location.hash;
+      if (hash && hash.startsWith("#chapter-")) return;
+
       const seen = sessionStorage.getItem(INTRO_TIMING.sessionKey);
       if (seen) return;
     } catch {
-      // Fallback
+      // Fallback to showing intro on storage error
     }
 
     setShouldShow(true);
 
+    // Reduced motion check
     const mqMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     setReducedMotion(mqMotion.matches);
-    setIsMobile(window.innerWidth < 768);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleDismiss(false);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
+    // Staggered title overlay entry
     const titleTimer = setTimeout(() => {
       setTitleVisible(true);
-    }, mqMotion.matches ? 80 : INTRO_TIMING.titleFadeStart * 1000);
+    }, mqMotion.matches ? 100 : INTRO_TIMING.titleFadeStart * 1000);
 
-    const autoDismissTimer = setTimeout(
-      () => handleDismiss(false),
-      INTRO_TIMING.autoCurtainDelay * 1000
-    );
+    // Keyboard navigation: Escape key dismisses intro globally
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        handleDismiss();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       clearTimeout(titleTimer);
-      clearTimeout(autoDismissTimer);
     };
   }, [handleDismiss]);
 
+  // Video autoplay attempt on mount / show
+  useEffect(() => {
+    if (!shouldShow || isExiting || reducedMotion) return;
+
+    const v = videoRef.current;
+    if (v) {
+      v.muted = true;
+      setIsMuted(true);
+      const playPromise = v.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            setAutoplayBlocked(false);
+          })
+          .catch((err) => {
+            console.warn("NH44 Cinematic Intro autoplay prevented:", err);
+            setAutoplayBlocked(true);
+          });
+      }
+    }
+  }, [shouldShow, isExiting, reducedMotion]);
+
+  // Fallback curtain dismissal after slide completes
+  useEffect(() => {
+    if (!isExiting) return;
+    const timer = setTimeout(() => {
+      setShouldShow(false);
+    }, (INTRO_TIMING.curtainSlideDuration + 0.1) * 1000);
+    return () => clearTimeout(timer);
+  }, [isExiting]);
+
+  // Handle native video time update for smooth, accurate progress tracking
+  const handleTimeUpdate = () => {
+    const v = videoRef.current;
+    if (!v || !v.duration || isNaN(v.duration)) return;
+    const progress = (v.currentTime / v.duration) * 100;
+    setPlaybackProgress(progress);
+    setCurrentTime(v.currentTime);
+  };
+
+  // Toggle user audio on the HTML5 video element only (never simultaneous with Web Audio)
+  const toggleSound = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    const nextMuted = !v.muted;
+    v.muted = nextMuted;
+    setIsMuted(nextMuted);
+  };
+
+  // Determine current journey phase based on video timestamp
+  const getPhaseDescription = (t: number) => {
+    if (t < 3.4) {
+      return {
+        stage: "Phase 1 / 3",
+        region: "Kashmir",
+        title: "Dal Lake & Pir Panjal Winter Ridges",
+        dotColor: "bg-[#FACC15]",
+      };
+    }
+    if (t < 6.8) {
+      return {
+        stage: "Phase 2 / 3",
+        region: "NH44 Subcontinental Spine",
+        title: "National Highway Divided Corridor",
+        dotColor: "bg-[#F29F3D]",
+      };
+    }
+    return {
+      stage: "Phase 3 / 3",
+      region: "Kanyakumari",
+      title: "Cape Comorin Coastal Shoreline & Ocean Surf",
+      dotColor: "bg-[#38BDF8]",
+    };
+  };
+
+  const currentPhase = getPhaseDescription(currentTime);
+
+  // Return null when intro is dismissed (fiber retains hooks & event listeners)
   if (!shouldShow) return null;
 
   return (
@@ -109,134 +223,225 @@ export function IntroSequence({
           setShouldShow(false);
         }}
       >
-        {/* Subtle Atmospheric HD Aerial Highway Video behind Topographic Contours */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <video
-            src="/videos/nh44-aerial-corridor.mp4"
-            poster="/images/nh44/00-hero-kashmir-dawn.jpg"
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
+        <div
+          data-testid="nh44-cinematic-intro"
+          className="relative h-full w-full overflow-hidden bg-[#091C23] select-none"
+        >
+          {/* 1. LCP Poster Image Layer (00-hero-kashmir-dawn.webp) */}
+          <div className="absolute inset-0 pointer-events-none">
+            <Image
+              src="/images/nh44/00-hero-kashmir-dawn.webp"
+              alt="Himalayan Dawn Over Kashmir — Dal Lake and Snow-Capped Ridges"
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-[50%_40%] md:object-[50%_40%]"
+            />
+          </div>
+
+          {/* 2. Full-Screen Cinematic Video (1280x720 24FPS native) */}
+          {!reducedMotion && (
+            <video
+              ref={videoRef}
+              src="/videos/nh44-hero-journey-v1.mp4"
+              poster="/images/nh44/00-hero-kashmir-dawn.webp"
+              autoPlay
+              muted={isMuted}
+              playsInline
+              preload="auto"
+              aria-hidden="true"
+              onCanPlay={() => setVideoReady(true)}
+              onLoadedMetadata={(e) => {
+                const target = e.currentTarget;
+                if (target.duration) setDuration(target.duration);
+              }}
+              onTimeUpdate={handleTimeUpdate}
+              onEnded={handleDismiss}
+              onWaiting={() => setIsBuffering(true)}
+              onPlaying={() => setIsBuffering(false)}
+              className={`absolute inset-0 h-full w-full object-cover object-[50%_40%] md:object-[50%_40%] transition-opacity duration-1000 ease-out ${
+                videoReady ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          )}
+
+          {/* 3. Subtle Atmospheric Vignette & Letterbox Depth */}
+          <div
             aria-hidden="true"
-            onCanPlay={() => setVideoReady(true)}
-            className={`h-full w-full object-cover transition-opacity duration-1000 ${
-              videoReady && !isExiting ? "opacity-35" : "opacity-0"
-            }`}
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081B21]/90 via-[#091C23]/25 to-[#081B21]/60"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0B2027]/70 via-[#102A33]/55 to-[#0B2027]/80" />
-        </div>
 
-        {/* Top Right Quick Skip */}
-        <div className="absolute top-5 right-5 z-40">
-          <button
-            type="button"
-            onClick={() => handleDismiss(false)}
-            aria-label="Skip introductory road sequence"
-            className="flex items-center gap-1.5 rounded-full border-2 border-[#F29F3D]/60 bg-[#FBF7EE] px-4 py-2 font-sans text-xs sm:text-sm font-bold text-[#102A33] shadow-lg hover:bg-[#FACC15] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
-          >
-            <span>{INTRO_COPY.skipLabel}</span>
-            <FastForward className="h-4 w-4 text-[#D95338]" />
-          </button>
-        </div>
+          {/* 4. Top Floating Status & Action Bar */}
+          <header className="absolute top-0 inset-x-0 z-40 flex items-center justify-between p-4 sm:p-6 md:p-8">
+            {/* Top Left: Expedition Phase Badge */}
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#102A33]/85 px-3.5 py-1.5 backdrop-blur-md shadow-lg">
+              <span className={`h-2 w-2 rounded-full ${currentPhase.dotColor} animate-pulse`} />
+              <span className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#FACC15]">
+                {currentPhase.region}
+              </span>
+              <span className="hidden sm:inline text-white/30 text-xs">·</span>
+              <span className="hidden sm:inline font-sans text-xs font-medium text-[#FBF7EE]/90">
+                {currentPhase.title}
+              </span>
+            </div>
 
-        {/* Full-Bleed Topographic Vector & Milestones */}
-        <IntroRoad isMobile={isMobile} reducedMotion={reducedMotion} />
+            {/* Top Right: User Audio & Skip Controls */}
+            <div className="flex items-center gap-2.5">
+              {/* Optional User Sound Toggle */}
+              {!reducedMotion && (
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-label={isMuted ? "Unmute cinematic soundtrack" : "Mute cinematic soundtrack"}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#102A33]/85 hover:bg-[#102A33] px-3.5 py-2 font-mono text-xs font-bold text-[#FBF7EE] backdrop-blur-md transition-all hover:scale-105 active:scale-95 shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
+                >
+                  {isMuted ? (
+                    <>
+                      <VolumeX className="h-4 w-4 text-white/70" />
+                      <span className="hidden sm:inline">Muted</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-4 w-4 text-[#FACC15] animate-pulse" />
+                      <span className="text-[#FACC15]">Sound On</span>
+                    </>
+                  )}
+                </button>
+              )}
 
-        {/* Centered Vertical Stack: Live Odometer Above Ticket Card */}
-        <div className="relative z-30 flex h-full w-full flex-col items-center justify-center gap-4 px-4 sm:px-6 overflow-y-auto py-8">
-          <IntroCounter reducedMotion={reducedMotion} />
+              {/* Accessible Skip Intro Button */}
+              <button
+                ref={skipBtnRef}
+                type="button"
+                data-testid="skip-intro-btn"
+                onClick={handleDismiss}
+                aria-label="Skip introductory road sequence and enter highway"
+                className="group inline-flex items-center gap-2 rounded-full border border-[#F29F3D]/60 bg-gradient-to-r from-[#F29F3D] to-[#E5842A] hover:from-[#FACC15] hover:to-[#F29F3D] px-4 sm:px-5 py-2 font-sans text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#102A33] shadow-xl transition-all hover:scale-[1.03] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <span>{INTRO_COPY.skipLabel}</span>
+                <FastForward className="h-4 w-4 text-[#102A33] transition-transform group-hover:translate-x-0.5" />
+              </button>
+            </div>
+          </header>
 
-          {titleVisible && (
-            <motion.div
-              initial={{ opacity: 0, y: 22, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-2xl"
-            >
-              <div className="relative rounded-[28px] bg-[#FBF7EE]/95 backdrop-blur-md border-2 border-[#F29F3D]/60 p-6 sm:p-9 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.55)] text-center overflow-hidden">
-                <div className="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-[#D95338] via-[#F29F3D] to-[#1C6E5A]" />
-
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#F29F3D]/50 bg-[#FEF3C7] px-3.5 py-1 text-xs font-sans font-extrabold uppercase tracking-wider text-[#9A4B14]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#D95338]" />
-                  <span>India&apos;s Greatest Road Trip · 14 Epic Stops</span>
+          {/* 5. Center Floating Editorial Narrative (Expedia Route 66 Inspired) */}
+          <main className="relative z-30 flex h-full w-full flex-col items-center justify-center px-4 sm:px-6 text-center">
+            {titleVisible && (
+              <motion.div
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                className="max-w-4xl space-y-3 sm:space-y-4 px-2"
+              >
+                {/* Shield + Category Pill */}
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#FACC15]/40 bg-[#102A33]/75 backdrop-blur-md px-4 py-1.5 shadow-lg">
+                  <span className="font-mono text-xs font-black tracking-widest text-[#FACC15]">
+                    NH 44
+                  </span>
+                  <span className="text-white/40">·</span>
+                  <span className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#FBF7EE]">
+                    The Grand Bharat Highway
+                  </span>
                 </div>
 
-                <h2 className="mt-3 font-serif text-3xl sm:text-5xl font-black tracking-tight text-[#102A33] leading-[1.06]">
-                  {INTRO_COPY.title}
-                </h2>
+                {/* Main Cinematic Headline */}
+                <h1 className="font-serif text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tight text-[#FBF7EE] drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)] leading-[1.05]">
+                  Kashmir to <span className="italic font-bold text-[#F29F3D]">Kanyakumari</span>
+                </h1>
 
-                <p className="mt-2.5 mx-auto max-w-lg font-sans text-sm sm:text-base font-medium text-[#37515B] leading-relaxed">
-                  Pack your curiosity! Roll 3,810 km from Himalayan snowlines &amp; highway dhabas down to where three oceans collide.
+                {/* Expedition Metrics */}
+                <p className="font-mono text-xs sm:text-sm md:text-base font-bold tracking-widest text-[#FACC15] uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]">
+                  3,810 KM · 14 CHECKPOINTS · 12 STATES · 3 OCEANS
                 </p>
 
-                {/* Playful Custom Vehicle Chooser */}
-                {onSelectVehicle && (
-                  <div className="mt-5">
-                    <span className="block font-mono text-[11px] font-bold uppercase tracking-widest text-[#8C6226] mb-2.5">
-                      Choose Your Highway Ride
-                    </span>
-                    <div className="mx-auto max-w-xl grid grid-cols-3 gap-2.5 sm:gap-3">
-                      {VEHICLE_OPTIONS.map((opt) => {
-                        const active = vehicle === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => onSelectVehicle(opt.id)}
-                            className={`group flex flex-col items-center rounded-2xl border-2 p-2.5 sm:p-3 text-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F29F3D] ${
-                              active
-                                ? "border-[#102A33] bg-[#102A33] text-[#FBF7EE] shadow-lg -translate-y-0.5"
-                                : "border-[#E3DAC9] bg-white text-[#102A33] hover:border-[#F29F3D] hover:-translate-y-0.5"
-                            }`}
-                          >
-                            <VehicleGraphic
-                              type={opt.id}
-                              driving={active && !reducedMotion}
-                              className="w-14 h-8 sm:w-16 sm:h-9 mb-1"
-                            />
-                            <span className="font-sans text-xs sm:text-sm font-bold leading-tight">
-                              {opt.label}
-                            </span>
-                            <span
-                              className={`hidden sm:block text-[10px] mt-0.5 ${
-                                active ? "text-[#FACC15]" : "text-[#5D7279]"
-                              }`}
-                            >
-                              {opt.tagline}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                {/* Subtitle Line */}
+                <p className="font-sans text-xs sm:text-sm md:text-base text-[#F6EFE0]/90 max-w-xl mx-auto leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]">
+                  Roll down the windows across India&apos;s greatest north–south road trip, from Himalayan snows to Land&apos;s End.
+                </p>
+
+                {/* Autoplay Blocked Action Fallback */}
+                {autoplayBlocked && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="pt-4 flex flex-wrap items-center justify-center gap-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = videoRef.current;
+                        if (v) {
+                          v.play().then(() => setAutoplayBlocked(false)).catch(() => {});
+                        }
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FACC15] to-[#F29F3D] px-6 py-3 font-sans text-sm font-extrabold text-[#102A33] shadow-2xl hover:scale-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      <span>Begin Cinematic Film</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDismiss}
+                      className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/10 hover:bg-white/20 px-5 py-3 font-sans text-sm font-bold text-white backdrop-blur-md shadow-lg transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      <span>Enter Highway Directly</span>
+                    </button>
+                  </motion.div>
                 )}
 
-                {/* Joyful Entry Actions */}
-                <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <button
-                    ref={primaryBtnRef}
-                    type="button"
-                    onClick={() => handleDismiss(true)}
-                    className="group w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#F29F3D] to-[#E5842A] hover:from-[#FACC15] hover:to-[#F29F3D] px-7 py-3.5 font-sans text-sm sm:text-base font-extrabold uppercase tracking-wider text-[#102A33] shadow-xl transition-all hover:scale-[1.03] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#102A33]"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                    <span>{INTRO_COPY.startWithAudioLabel}</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </button>
+                {/* Reduced Motion Static Entry Action */}
+                {reducedMotion && (
+                  <div className="pt-4 flex items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={handleDismiss}
+                      className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FACC15] to-[#F29F3D] px-7 py-3.5 font-sans text-base font-extrabold text-[#102A33] shadow-2xl hover:scale-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      <Sparkles className="h-5 w-5 text-[#102A33]" />
+                      <span>Enter The Grand Bharat Highway</span>
+                    </button>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </main>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDismiss(false)}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#102A33]/25 bg-white hover:bg-[#F6EFE0] px-6 py-3.5 font-sans text-sm font-bold text-[#102A33] shadow-md transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#102A33]"
-                  >
-                    <VolumeX className="h-4 w-4 text-[#5D7279]" />
-                    <span>{INTRO_COPY.startSilentLabel}</span>
-                  </button>
-                </div>
+          {/* 6. Subtle Buffering Indicator (If Video Stalls Without Premature Ejection) */}
+          {isBuffering && !reducedMotion && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-16 flex items-center justify-center">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#102A33]/85 border border-[#F29F3D]/40 px-3.5 py-1.5 backdrop-blur-md shadow-md text-xs font-mono text-[#FACC15]">
+                <span className="h-2 w-2 rounded-full bg-[#FACC15] animate-ping" />
+                <span>Buffering cinematic stream...</span>
               </div>
-            </motion.div>
+            </div>
+          )}
+
+          {/* 7. Bottom Hairline Playback Progress Indicator */}
+          {!reducedMotion && (
+            <footer className="absolute bottom-0 inset-x-0 z-40">
+              {/* Progress Labels */}
+              <div className="flex items-center justify-between px-4 sm:px-6 py-1.5 text-[11px] font-mono font-bold text-white/60 drop-shadow">
+                <span>{currentPhase.stage} · {currentPhase.region}</span>
+                <span>
+                  {currentTime.toFixed(1)}s / {duration.toFixed(1)}s
+                </span>
+              </div>
+
+              {/* Exact Hairline Progress Bar */}
+              <div
+                role="progressbar"
+                aria-valuenow={Math.round(playbackProgress)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Cinematic intro playback progress"
+                className="h-1.5 w-full bg-white/20 backdrop-blur-sm overflow-hidden"
+              >
+                <div
+                  className="h-full bg-gradient-to-r from-[#FACC15] via-[#F29F3D] to-[#38BDF8] transition-all duration-100 ease-linear shadow-[0_0_12px_rgba(250,204,21,0.7)]"
+                  style={{ width: `${playbackProgress}%` }}
+                />
+              </div>
+            </footer>
           )}
         </div>
       </IntroCurtain>

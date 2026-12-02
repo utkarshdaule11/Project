@@ -117,7 +117,7 @@ export const states: StateChapter[] = [
         type: "landmark",
       },
       {
-        src: "/images/nh44/01-srinagar-mountains.jpg",
+        src: "/images/nh44/01-srinagar-mountains.webp",
         alt: "Shankaracharya Hill mirrored across the calm surface of Dal Lake in Srinagar",
         caption: "Shankaracharya Hill reflection across Dal Lake, Kashmir Valley",
         type: "nature",
@@ -190,13 +190,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/02-jalandhar-fields.jpg",
+        src: "/images/nh44/02-jalandhar-fields.webp",
         alt: "Vibrant golden mustard blossoms and green wheat fields in the Punjab plains",
         caption: "Fertile agricultural fields of the Doaba plains in Punjab",
         type: "nature",
       },
       {
-        src: "/images/nh44/02-jalandhar-devi-talab.jpg",
+        src: "/images/nh44/02-jalandhar-devi-talab.webp",
         alt: "Ornate carved dark wood and brass temple doors at Devi Talab Mandir in Jalandhar",
         caption: "Carved sanctuary doors at historic Devi Talab Mandir, Jalandhar",
         type: "landmark",
@@ -267,13 +267,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/03-ludhiana-mustard.jpg",
+        src: "/images/nh44/03-ludhiana-mustard.webp",
         alt: "Golden blooming mustard fields across the fertile Sutlej alluvial plains surrounding Ludhiana",
         caption: "Golden mustard fields framing the Grand Trunk NH44 approach to Ludhiana",
         type: "nature",
       },
       {
-        src: "/images/nh44/03-ludhiana-sutlej.jpg",
+        src: "/images/nh44/03-ludhiana-sutlej.webp",
         alt: "Broad waters and bridge crossing of the Sutlej River in the Punjab plains",
         caption: "Sutlej River crossing framing the northern approach to Ludhiana",
         type: "highway",
@@ -344,13 +344,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/04-ambala-st-pauls.jpg",
+        src: "/images/nh44/04-ambala-st-pauls.webp",
         alt: "Red-brick Gothic arches of the historic 1857 St. Paul's Church ruins in Ambala Cantonment",
         caption: "Historic 19th-century St. Paul's Church arches bathed in bright Haryana sunshine, Ambala Cantonment",
         type: "landmark",
       },
       {
-        src: "/images/nh44/04-ambala-sunrise.jpg",
+        src: "/images/nh44/04-ambala-sunrise.webp",
         alt: "Golden sunrise silhouette along the Haryana Grand Trunk Highway corridor approaching Ambala",
         caption: "Morning sunrise along the historic Haryana highway corridor into Ambala",
         type: "highway",
@@ -427,7 +427,7 @@ export const states: StateChapter[] = [
         type: "landmark",
       },
       {
-        src: "/images/nh44/05-delhi-qutub-minar.jpg",
+        src: "/images/nh44/05-delhi-qutub-minar.webp",
         alt: "Fluted red sandstone tower and carved balconies of Qutb Minar in New Delhi",
         caption: "Qutb Minar victory tower and 12th-century stone carvings, New Delhi",
         type: "landmark",
@@ -498,13 +498,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/06-gwalior-fort.jpg",
+        src: "/images/nh44/06-gwalior-fort.webp",
         alt: "Turquoise glazed ceramic tilework and sandstone bastions of Gwalior Fort's Man Mandir Palace",
         caption: "Man Mandir Palace glazed tile frieze and sandstone bastions, Gwalior Fort",
         type: "landmark",
       },
       {
-        src: "/images/nh44/06-gwalior-saas-bahu.jpg",
+        src: "/images/nh44/06-gwalior-saas-bahu.webp",
         alt: "11th-century carved sandstone architecture of the Saas-Bahu Temple at Gwalior Fort",
         caption: "11th-century sandstone temple carvings of the Saas-Bahu complex, Gwalior",
         type: "nature",
@@ -575,13 +575,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/07-jhansi-fort.jpg",
+        src: "/images/nh44/07-jhansi-fort.webp",
         alt: "Arched stone gateway and rugged granite masonry inside Rani Lakshmibai's Jhansi Fort",
         caption: "Granite fortifications inside Rani Lakshmibai's Jhansi Fort",
         type: "landmark",
       },
       {
-        src: "/images/nh44/07-jhansi-bundelkhand.jpg",
+        src: "/images/nh44/07-jhansi-bundelkhand.webp",
         alt: "Panoramic view of the Betwa river valley and heritage cenotaphs on the Bundelkhand plateau",
         caption: "Betwa river basin and Bundelkhand plateau landscape near Jhansi",
         type: "nature",
@@ -652,13 +652,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/08-nagpur-zero-mile.jpg",
+        src: "/images/nh44/08-nagpur-zero-mile.webp",
         alt: "The 1907 Zero Mile Stone sandstone pillar and sculpted monuments in Nagpur",
         caption: "Zero Mile Stone marking the geographic center of undivided India, Nagpur",
         type: "landmark",
       },
       {
-        src: "/images/nh44/08-nagpur-pench.jpg",
+        src: "/images/nh44/08-nagpur-pench.webp",
         alt: "Bengal tiger walking along a dappled teak forest trail in Pench Tiger Reserve near Nagpur",
         caption: "Pench Tiger Reserve wildlife corridor bordering NH44 north of Nagpur",
         type: "nature",
@@ -729,13 +729,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/09-hyderabad-charminar.jpg",
+        src: "/images/nh44/09-hyderabad-charminar.webp",
         alt: "The iconic four-minaret Charminar monument rising above Old City Hyderabad",
         caption: "The Charminar 16th-century monument, Hyderabad",
         type: "landmark",
       },
       {
-        src: "/images/nh44/09-hyderabad-golconda.jpg",
+        src: "/images/nh44/09-hyderabad-golconda.webp",
         alt: "Medieval stone ramparts of Golconda Fort overlooking the Hyderabad Deccan plateau",
         caption: "Golconda Fort citadel and Deccan plateau skyline, Hyderabad",
         type: "nature",
@@ -806,13 +806,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/10-bangalore-palace.jpg",
+        src: "/images/nh44/10-bangalore-palace.webp",
         alt: "The ornate Bangalore Palace Tudor-style stone towers and gardens",
         caption: "Bangalore Palace Tudor-style architecture and grounds",
         type: "landmark",
       },
       {
-        src: "/images/nh44/10-bangalore-lalbagh.jpg",
+        src: "/images/nh44/10-bangalore-lalbagh.webp",
         alt: "The 1889 cast-iron and glass botanical pavilion inside Lalbagh Gardens, Bangalore",
         caption: "Lalbagh Glass House and botanical gardens on the Mysore plateau",
         type: "nature",
@@ -883,13 +883,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/11-salem-yercaud.jpg",
+        src: "/images/nh44/11-salem-yercaud.webp",
         alt: "Forested granite ridges of the Shevaroy Hills rising above Salem",
         caption: "Shevaroy Hills ascent and Eastern Ghats canopy above Salem",
         type: "nature",
       },
       {
-        src: "/images/nh44/11-salem-shevaroy.jpg",
+        src: "/images/nh44/11-salem-shevaroy.webp",
         alt: "Misted mountain ridgelines of the Eastern Ghats around the Yercaud plateau near Salem",
         caption: "Misty Eastern Ghats vistas near the Thoppur ghat corridor, Salem",
         type: "highway",
@@ -960,13 +960,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/12-namakkal-fort.jpg",
+        src: "/images/nh44/12-namakkal-fort.webp",
         alt: "Colossal monolithic granite rock fortress towering over Namakkal",
         caption: "The 16th-century Namakkal Rock Fort perched atop a single granite monolith",
         type: "landmark",
       },
       {
-        src: "/images/nh44/12-namakkal-kaveri.jpg",
+        src: "/images/nh44/12-namakkal-kaveri.webp",
         alt: "Broad flowing currents and green riverbanks of the Kaveri River basin",
         caption: "The fertile Kaveri River basin traversed south of Namakkal",
         type: "nature",
@@ -1037,13 +1037,13 @@ export const states: StateChapter[] = [
     ],
     images: [
       {
-        src: "/images/nh44/13-madurai-meenakshi.jpg",
+        src: "/images/nh44/13-madurai-meenakshi.webp",
         alt: "Sculpted multi-tiered East Gopuram tower of the Meenakshi Amman Temple in Madurai",
         caption: "Meenakshi Amman Temple East Gopuram tower, Madurai",
         type: "landmark",
       },
       {
-        src: "/images/nh44/13-madurai-palace.jpg",
+        src: "/images/nh44/13-madurai-palace.webp",
         alt: "Grand stucco-pillared courtyard of the 17th-century Thirumalai Nayakkar Mahal in Madurai",
         caption: "Thirumalai Nayakkar Mahal Dravidian-Islamic colonnade, Madurai",
         type: "cultural",
@@ -1120,7 +1120,7 @@ export const states: StateChapter[] = [
         type: "landmark",
       },
       {
-        src: "/images/nh44/14-kanyakumari-sunrise.jpg",
+        src: "/images/nh44/14-kanyakumari-sunrise.webp",
         alt: "Dawn over the Triveni Sangam ocean confluence at Kanyakumari, India's southern tip",
         caption: "Dawn across the Indian Ocean confluence at Cape Comorin",
         type: "nature",

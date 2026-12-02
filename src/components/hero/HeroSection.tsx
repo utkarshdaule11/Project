@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSafeReducedMotion } from "@/hooks/useSafeReducedMotion";
@@ -16,11 +16,13 @@ import {
   Pause,
   Film,
   ArrowDown,
+  Camera,
 } from "lucide-react";
 import { BiomeId, CheckpointId, NavigationOrigin } from "@/types/state";
 import { states } from "@content/states";
 import { VehicleType, VEHICLE_OPTIONS } from "@/hooks/useVehicleChoice";
 import { VehicleGraphic } from "@/components/ui/VehicleGraphic";
+import { DynamicHorizon } from "./DynamicHorizon";
 
 interface HeroSectionProps {
   onSelectStop?: (id: CheckpointId, origin?: NavigationOrigin) => void;
@@ -29,54 +31,200 @@ interface HeroSectionProps {
   onPlayChime?: () => void;
 }
 
-interface HeroReelItem {
-  kind: "video" | "image";
+export type HeroPlaybackStage = "video" | "photos" | "video1" | "video2";
+
+export interface HeroVideoItem {
+  id: "video" | "video1" | "video2";
   src: string;
-  poster?: string;
+  poster: string;
   alt: string;
   caption: string;
   mile: string;
   vibe: string;
 }
 
-const HERO_BACKDROP_REEL: HeroReelItem[] = [
+export const HERO_VIDEOS: HeroVideoItem[] = [
   {
-    kind: "video",
-    src: "/videos/nh44-dawn-drive.mp4",
-    poster: "/images/nh44/00-hero-kashmir-dawn.jpg",
-    alt: "HD scenic highway dawn drive curving through sunlit mountain passes",
-    caption: "Golden Dawn Drive · Mountain Ghat Bend",
-    mile: "LIVE HD",
-    vibe: "Sunrise Highway Cruise",
-  },
-  {
-    kind: "video",
+    id: "video",
     src: "/videos/nh44-aerial-corridor.mp4",
-    poster: "/images/nh44/03-ludhiana-mustard.jpg",
-    alt: "HD aerial view gliding over a lush green divided highway across fertile plains",
-    caption: "Aerial Highway · Subcontinental Spine",
-    mile: "AERIAL HD",
-    vibe: "Open Four-Lane Corridor",
-  },
-  {
-    kind: "image",
-    src: "/images/nh44/00-hero-kashmir-peaks.jpg",
-    alt: "Snow-capped Himalayan peaks and emerald valley at Kashmir gateway of NH44",
-    caption: "Kashmir · Himalayan Gateway",
-    mile: "KM 0",
-    vibe: "Alpine Snowlines & Kahwa",
-  },
-  {
-    kind: "image",
-    src: "/images/nh44/14-kanyakumari-sunrise.jpg",
-    alt: "Radiant morning ocean sunrise at Cape Comorin, Kanyakumari",
-    caption: "Kanyakumari · Converging Seas",
-    mile: "KM 3,810",
-    vibe: "Three Oceans Collide",
+    poster: "/images/nh44/03-ludhiana-mustard.webp",
+    alt: "Sweeping aerial view gliding over the lush green NH44 four-lane divided highway corridor across fertile plains",
+    caption: "NH44 Corridor — Aerial Subcontinental Spine",
+    mile: "NH44 Corridor",
+    vibe: "Open Four-Lane Highway Spine",
   },
 ];
 
-// Independent Polaroid showcase cycling destination snapshots (never duplicates hero backdrop)
+export interface CityPhotoSlide {
+  stopId: CheckpointId;
+  order: number;
+  city: string;
+  state: string;
+  mile: string;
+  src: string;
+  alt: string;
+  caption: string;
+  vibe: string;
+}
+
+export const FOURTEEN_CITY_SLIDES: CityPhotoSlide[] = [
+  {
+    stopId: "srinagar",
+    order: 1,
+    city: "Srinagar",
+    state: "Jammu & Kashmir",
+    mile: "KM 0",
+    src: "/images/nh44/01-srinagar-dal-lake.webp",
+    alt: "Sunrise over calm waters of Dal Lake with shikara boats in Srinagar, Kashmir",
+    caption: "Srinagar · Dal Lake & Pir Panjal",
+    vibe: "Shikaras & Saffron Kahwa",
+  },
+  {
+    stopId: "jalandhar",
+    order: 2,
+    city: "Jalandhar",
+    state: "Punjab",
+    mile: "KM 410",
+    src: "/images/nh44/02-jalandhar-devi-talab.webp",
+    alt: "Carved sanctuary doors at historic Devi Talab Mandir, Jalandhar",
+    caption: "Jalandhar · Devi Talab Mandir",
+    vibe: "Doaba Heritage & Crafts",
+  },
+  {
+    stopId: "ludhiana",
+    order: 3,
+    city: "Ludhiana",
+    state: "Punjab",
+    mile: "KM 480",
+    src: "/images/nh44/03-ludhiana-mustard.webp",
+    alt: "Golden mustard fields framing the Grand Trunk NH44 approach to Ludhiana",
+    caption: "Ludhiana · Punjab Plains",
+    vibe: "Mustard Fields & Dhabas",
+  },
+  {
+    stopId: "ambala",
+    order: 4,
+    city: "Ambala",
+    state: "Haryana",
+    mile: "KM 640",
+    src: "/images/nh44/04-ambala-sunrise.webp",
+    alt: "Morning sunrise along the historic Haryana highway corridor into Ambala",
+    caption: "Ambala · Haryana Dawn Corridor",
+    vibe: "Historic Grand Trunk Gateway",
+  },
+  {
+    stopId: "delhi",
+    order: 5,
+    city: "Delhi",
+    state: "Delhi NCR",
+    mile: "KM 780",
+    src: "/images/nh44/05-delhi-humayuns-tomb.webp",
+    alt: "Red sandstone facade of Humayun's Tomb in New Delhi",
+    caption: "Delhi · Humayun's Tomb",
+    vibe: "Sandstone & Old Delhi Chai",
+  },
+  {
+    stopId: "gwalior",
+    order: 6,
+    city: "Gwalior",
+    state: "Madhya Pradesh",
+    mile: "KM 1,100",
+    src: "/images/nh44/06-gwalior-fort.webp",
+    alt: "Man Mandir Palace glazed tile frieze and sandstone bastions, Gwalior Fort",
+    caption: "Gwalior · Hilltop Citadel",
+    vibe: "Sandstone Bastions & Man Mandir",
+  },
+  {
+    stopId: "jhansi",
+    order: 7,
+    city: "Jhansi",
+    state: "Uttar Pradesh",
+    mile: "KM 1,200",
+    src: "/images/nh44/07-jhansi-fort.webp",
+    alt: "Granite fortifications inside Rani Lakshmibai's Jhansi Fort",
+    caption: "Jhansi · Bundelkhand Bastion",
+    vibe: "Granite Ramparts & Rani of Jhansi",
+  },
+  {
+    stopId: "nagpur",
+    order: 8,
+    city: "Nagpur",
+    state: "Maharashtra",
+    mile: "KM 1,630",
+    src: "/images/nh44/08-nagpur-zero-mile.webp",
+    alt: "Zero Mile Stone marking the geographic center of undivided India, Nagpur",
+    caption: "Nagpur · Zero Mile of India",
+    vibe: "Geographic Center & Orange Orchards",
+  },
+  {
+    stopId: "hyderabad",
+    order: 9,
+    city: "Hyderabad",
+    state: "Telangana",
+    mile: "KM 2,130",
+    src: "/images/nh44/09-hyderabad-charminar.webp",
+    alt: "Charminar rising in historic Hyderabad",
+    caption: "Hyderabad · Deccan Jewel",
+    vibe: "Charminar & Hyderabadi Biryani",
+  },
+  {
+    stopId: "bangalore",
+    order: 10,
+    city: "Bengaluru",
+    state: "Karnataka",
+    mile: "KM 2,700",
+    src: "/images/nh44/10-bangalore-palace.webp",
+    alt: "Bangalore Palace Tudor-style architecture and grounds",
+    caption: "Bengaluru · Mysore Plateau",
+    vibe: "Garden Boulevards & Tech Corridors",
+  },
+  {
+    stopId: "salem",
+    order: 11,
+    city: "Salem",
+    state: "Tamil Nadu",
+    mile: "KM 2,900",
+    src: "/images/nh44/11-salem-shevaroy.webp",
+    alt: "Misty Eastern Ghats vistas near the Thoppur ghat corridor, Salem",
+    caption: "Salem · Eastern Ghats Pass",
+    vibe: "Thoppur Ghats & Shevaroy Hills",
+  },
+  {
+    stopId: "namakkal",
+    order: 12,
+    city: "Namakkal",
+    state: "Tamil Nadu",
+    mile: "KM 2,980",
+    src: "/images/nh44/12-namakkal-fort.webp",
+    alt: "The 16th-century Namakkal Rock Fort perched atop a single granite monolith",
+    caption: "Namakkal · Monolith Citadel",
+    vibe: "Granite Rock Fort & Kaveri Basin",
+  },
+  {
+    stopId: "madurai",
+    order: 13,
+    city: "Madurai",
+    state: "Tamil Nadu",
+    mile: "KM 3,340",
+    src: "/images/nh44/13-madurai-meenakshi.webp",
+    alt: "Meenakshi Amman Temple East Gopuram tower, Madurai",
+    caption: "Madurai · Temple Towers",
+    vibe: "Gopuram Skylines & Jasmine Markets",
+  },
+  {
+    stopId: "kanyakumari",
+    order: 14,
+    city: "Kanyakumari",
+    state: "Tamil Nadu",
+    mile: "KM 3,810",
+    src: "/images/nh44/14-kanyakumari-rock-memorial.webp",
+    alt: "Vivekananda Rock Memorial at Kanyakumari",
+    caption: "Kanyakumari · Cape Comorin",
+    vibe: "Three Oceans Converge",
+  },
+];
+
+// Independent Polaroid showcase cycling destination snapshots
 const POLAROID_POSTCARDS: {
   stopId: CheckpointId;
   src: string;
@@ -95,10 +243,10 @@ const POLAROID_POSTCARDS: {
   },
   {
     stopId: "ludhiana",
-    src: "/images/nh44/03-ludhiana-mustard.jpg",
+    src: "/images/nh44/03-ludhiana-mustard.webp",
     alt: "Golden mustard fields along the Punjab plains",
     title: "Ludhiana · Punjab Plains",
-    mile: "KM 360",
+    mile: "KM 480",
     vibe: "Mustard Fields & Dhabas",
   },
   {
@@ -111,7 +259,7 @@ const POLAROID_POSTCARDS: {
   },
   {
     stopId: "hyderabad",
-    src: "/images/nh44/09-hyderabad-charminar.jpg",
+    src: "/images/nh44/09-hyderabad-charminar.webp",
     alt: "Charminar rising in historic Hyderabad",
     title: "Hyderabad · Deccan Jewel",
     mile: "KM 2,130",
@@ -140,7 +288,7 @@ const MARQUEE_TICKER_ITEMS = [
 ];
 
 /**
- * HeroSection — Optimized Full-Bleed HD Video Road-Trip Opening & Postcard Deck
+ * HeroSection — Sequential HD Video Opening (Video 1 -> Video 2) + 14-City Photo Slideshow
  */
 export function HeroSection({
   onSelectStop,
@@ -154,10 +302,11 @@ export function HeroSection({
 
   const prefersReducedMotion = useSafeReducedMotion();
   const [mounted, setMounted] = useState(false);
-  const [slideIdx, setSlideIdx] = useState(0);
+  const [stage, setStage] = useState<HeroPlaybackStage>("video");
+  const [photoIndex, setPhotoIndex] = useState(0);
   const [polaroidIdx, setPolaroidIdx] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
-  const [videoPaused, setVideoPaused] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [saveDataMode, setSaveDataMode] = useState(false);
   const [isInView, setIsInView] = useState(true);
 
@@ -165,7 +314,7 @@ export function HeroSection({
   const [selectedStop, setSelectedStop] = useState<CheckpointId>("srinagar");
   const [rollingStop, setRollingStop] = useState<boolean>(false);
 
-  // Mark client mounted & respect Save-Data network preference (prevents SSR hydration mismatch)
+  // Mark client mounted & respect Save-Data network preference
   useEffect(() => {
     setMounted(true);
     try {
@@ -176,7 +325,7 @@ export function HeroSection({
     }
   }, []);
 
-  // Auto-pause offscreen hero video for silky 60fps scrolling across map & chapters
+  // Auto-pause media when hero leaves viewport for silky 60fps scrolling
   useEffect(() => {
     const el = heroViewportRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -190,17 +339,139 @@ export function HeroSection({
     return () => obs.disconnect();
   }, []);
 
+  // Listen to tab visibility change to pause video/slideshow in hidden tabs
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) {
+        videoRef.current?.pause();
+      } else if (!isPaused && isInView) {
+        if (stage === "video" || stage === "video1" || stage === "video2") {
+          void videoRef.current?.play().catch(() => {});
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [isPaused, isInView, stage]);
+
+  // Video playback management
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
-    if (!isInView || videoPaused) {
+    if (!isInView || isPaused) {
       vid.pause();
     } else {
       void vid.play().catch(() => {
         // Autoplay fallback handled smoothly by poster image underneath
       });
     }
-  }, [isInView, videoPaused, slideIdx, mounted]);
+  }, [isInView, isPaused, stage, mounted]);
+
+  const stageRef = useRef<HeroPlaybackStage>(stage);
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
+
+  // Video end handlers for sequential progression with stale-closure immunity
+  const handleVideoEnded = useCallback(() => {
+    // Aerial corridor video completes -> advance seamlessly to 14-city photo slideshow starting at Srinagar (Stop 1)
+    setStage("photos");
+    setPhotoIndex(0);
+  }, []);
+
+  const handleVideoError = useCallback(() => {
+    setStage("photos");
+    setPhotoIndex(0);
+  }, []);
+
+  // Attach native DOM event listeners to guarantee bulletproof ended/error handling
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    const onEnd = () => handleVideoEnded();
+    const onErr = () => handleVideoError();
+    vid.addEventListener("ended", onEnd);
+    vid.addEventListener("error", onErr);
+    return () => {
+      vid.removeEventListener("ended", onEnd);
+      vid.removeEventListener("error", onErr);
+    };
+  }, [handleVideoEnded, handleVideoError, stage, mounted]);
+
+  // Expose hero playback state to window for testing and external telemetry
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      (window as unknown as { __HERO_STAGE__?: string; __HERO_PHOTO_IDX__?: number }).__HERO_STAGE__ = stage;
+      (window as unknown as { __HERO_STAGE__?: string; __HERO_PHOTO_IDX__?: number }).__HERO_PHOTO_IDX__ = photoIndex;
+    }
+  }, [stage, photoIndex]);
+
+  // Support programmatic photo selection for tests and interactive navigation
+  useEffect(() => {
+    const onSelect = (e: Event) => {
+      const custom = e as CustomEvent<{ index?: number; stopId?: string }>;
+      if (typeof custom.detail?.index === "number") {
+        setStage("photos");
+        setPhotoIndex(custom.detail.index);
+        if (typeof (custom.detail as { paused?: boolean }).paused === "boolean") {
+          setIsPaused((custom.detail as { paused?: boolean }).paused!);
+        } else {
+          setIsPaused(false);
+        }
+      } else if (custom.detail?.stopId) {
+        const found = FOURTEEN_CITY_SLIDES.findIndex((s) => s.stopId === custom.detail.stopId);
+        if (found !== -1) {
+          setStage("photos");
+          setPhotoIndex(found);
+          setIsPaused(false);
+        }
+      }
+    };
+    window.addEventListener("nh44-hero-select-photo", onSelect);
+    return () => window.removeEventListener("nh44-hero-select-photo", onSelect);
+  }, []);
+
+  // Support global advance event for testing and automation
+  useEffect(() => {
+    const onAdvance = (e: Event) => {
+      const custom = e as CustomEvent;
+      if (custom.detail?.stage) {
+        setStage(custom.detail.stage);
+      } else {
+        handleVideoEnded();
+      }
+    };
+    window.addEventListener("nh44-hero-advance", onAdvance);
+    return () => window.removeEventListener("nh44-hero-advance", onAdvance);
+  }, [handleVideoEnded]);
+
+  // Sequential 14-City Photo Slideshow auto-advance timer (6s duration)
+  useEffect(() => {
+    if (stage !== "photos" || isPaused || !isInView) return;
+
+    const timer = setInterval(() => {
+      setPhotoIndex((prev) => {
+        if (prev >= FOURTEEN_CITY_SLIDES.length - 1) {
+          // Loop sequence smoothly back to item 1: Aerial Corridor video
+          setStage("video");
+          setVideoReady(false);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 6000);
+
+    return () => clearInterval(timer);
+  }, [stage, isPaused, isInView]);
+
+  // Preload next slide image in the background
+  useEffect(() => {
+    if (stage !== "photos" || typeof window === "undefined") return;
+    const nextIdx = (photoIndex + 1) % FOURTEEN_CITY_SLIDES.length;
+    const nextSrc = FOURTEEN_CITY_SLIDES[nextIdx].src;
+    const img = new window.Image();
+    img.src = nextSrc;
+  }, [stage, photoIndex]);
 
   // Cycle Polaroid destination postcards smoothly
   useEffect(() => {
@@ -210,10 +481,11 @@ export function HeroSection({
     return () => clearInterval(timer);
   }, []);
 
-  // Reset video fade readiness when switching video reels
-  useEffect(() => {
-    setVideoReady(false);
-  }, [slideIdx]);
+  const currentVideo = HERO_VIDEOS[0];
+  const currentPhoto = FOURTEEN_CITY_SLIDES[photoIndex];
+  const currentPolaroid = POLAROID_POSTCARDS[polaroidIdx];
+  const currentRideObj = VEHICLE_OPTIONS.find((v) => v.id === vehicle) || VEHICLE_OPTIONS[2];
+  const allowVideo = mounted && !saveDataMode && (stage === "video" || stage === "video1" || stage === "video2");
 
   const zoneCards: {
     id: BiomeId;
@@ -237,7 +509,7 @@ export function HeroSection({
       kmSpan: "0–245 KM",
       tilt: "lg:-rotate-1",
       stampColor: "bg-[#1C6E5A] text-[#FACC15]",
-      img: "/images/nh44/00-hero-kashmir-peaks.jpg",
+      img: "/images/nh44/00-hero-kashmir-peaks.webp",
     },
     {
       id: "indo-gangetic",
@@ -249,7 +521,7 @@ export function HeroSection({
       kmSpan: "360–780 KM",
       tilt: "lg:rotate-1",
       stampColor: "bg-[#F29F3D] text-[#102A33]",
-      img: "/images/nh44/03-ludhiana-mustard.jpg",
+      img: "/images/nh44/03-ludhiana-mustard.webp",
     },
     {
       id: "central-india",
@@ -261,7 +533,7 @@ export function HeroSection({
       kmSpan: "1,100–1,630 KM",
       tilt: "lg:-rotate-1",
       stampColor: "bg-[#D95338] text-white",
-      img: "/images/nh44/06-gwalior-fort.jpg",
+      img: "/images/nh44/06-gwalior-fort.webp",
     },
     {
       id: "deccan-tablelands",
@@ -273,7 +545,7 @@ export function HeroSection({
       kmSpan: "2,130–2,900 KM",
       tilt: "lg:rotate-1",
       stampColor: "bg-[#102A33] text-[#F29F3D]",
-      img: "/images/nh44/09-hyderabad-charminar.jpg",
+      img: "/images/nh44/09-hyderabad-charminar.webp",
     },
     {
       id: "southern-basins",
@@ -328,11 +600,6 @@ export function HeroSection({
     }, 360);
   };
 
-  const currentSlide = HERO_BACKDROP_REEL[slideIdx];
-  const currentPolaroid = POLAROID_POSTCARDS[polaroidIdx];
-  const currentRideObj = VEHICLE_OPTIONS.find((v) => v.id === vehicle) || VEHICLE_OPTIONS[2];
-  const allowVideo = mounted && !saveDataMode && currentSlide.kind === "video";
-
   return (
     <section
       id="hero"
@@ -340,56 +607,91 @@ export function HeroSection({
       className="relative w-full overflow-x-clip bg-[#FBF7EE] text-[#102A33]"
       aria-label="Himalayan Dawn and Highway Launchpad"
     >
-      {/* PART 1: CINEMATIC FULL-BLEED HD VIDEO OPENING */}
+      {/* PART 1: CINEMATIC FULL-BLEED HD VIDEO OPENING & 14-CITY REEL */}
       <div
         ref={heroViewportRef}
-        className="relative min-h-[86vh] sm:min-h-[90vh] w-full flex items-center bg-[#0B2027] pt-24 pb-24 sm:pb-28 overflow-hidden"
+        className="relative min-h-[88vh] sm:min-h-[92vh] w-full flex items-center bg-[#0B2027] pt-24 pb-24 sm:pb-28 overflow-hidden"
       >
-        {/* Instant LCP Poster Image Layer + Streaming HD Video Overlay */}
+        {/* Dynamic Backdrop Media Layer */}
         <div className="absolute inset-0 z-0 pointer-events-none">
-          <Image
-            src={currentSlide.poster || currentSlide.src}
-            alt={currentSlide.alt}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center"
-          />
+          {saveDataMode ? (
+            /* Low-Bandwidth / Save-Data Accessible Fallback */
+            <DynamicHorizon />
+          ) : stage === "photos" ? (
+            /* 14-City Crossfading Photographic Slideshow with Ken Burns Movement */
+            <div data-testid="hero-photo-bg" className="absolute inset-0 overflow-hidden bg-[#0B2027]">
+              <AnimatePresence mode="popLayout">
+                <motion.div
+                  key={currentPhoto.src}
+                  initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.0 }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1.045 }}
+                  exit={{ opacity: 0 }}
+                  transition={{
+                    opacity: { duration: 0.9, ease: "easeInOut" },
+                    scale: { duration: 6, ease: "linear" },
+                  }}
+                  className="absolute inset-0"
+                >
+                  <Image
+                    src={currentPhoto.src}
+                    alt={currentPhoto.alt}
+                    fill
+                    priority
+                    sizes="100vw"
+                    className="object-cover object-[50%_35%]"
+                  />
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          ) : (
+            /* Streaming HD Video Layer (Video 1 -> Video 2) */
+            <div className="absolute inset-0 overflow-hidden bg-[#0B2027]">
+              {/* Instant LCP Poster Image Layer */}
+              <Image
+                src={currentVideo.poster}
+                alt={currentVideo.alt}
+                fill
+                priority
+                sizes="100vw"
+                className="object-cover object-[50%_35%]"
+              />
 
-          {allowVideo && (
-            <video
-              ref={videoRef}
-              key={currentSlide.src}
-              src={currentSlide.src}
-              poster={currentSlide.poster}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="auto"
-              aria-hidden="true"
-              onCanPlay={() => setVideoReady(true)}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ease-out ${
-                videoReady ? "opacity-100" : "opacity-0"
-              }`}
-            />
+              {allowVideo && (
+                <video
+                  ref={videoRef}
+                  key={currentVideo.src}
+                  src={currentVideo.src}
+                  poster={currentVideo.poster}
+                  autoPlay
+                  muted
+                  playsInline
+                  preload="auto"
+                  aria-hidden="true"
+                  onCanPlay={() => setVideoReady(true)}
+                  onEnded={handleVideoEnded}
+                  onError={handleVideoError}
+                  className={`absolute inset-0 h-full w-full object-cover object-[50%_35%] transition-opacity duration-1000 ease-out ${
+                    videoReady ? "opacity-100" : "opacity-0"
+                  }`}
+                />
+              )}
+            </div>
           )}
 
-          {/* Cinematic Warm Vignette & Legible Gradient Scrims */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#091C23]/90 via-[#0E2730]/55 to-[#091C23]/20" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#091C23]/90 via-transparent to-[#091C23]/55" />
+          {/* Subtle Ambient Vignette (Keeps Center Vanishing Point Road & Mountains Radiant) */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#091C23]/80 via-transparent to-[#091C23]/20 pointer-events-none" />
         </div>
 
         {/* Hero Foreground Grid */}
         <div className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-2">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Left Narrative & Joyful CTAs */}
-            <div className="lg:col-span-7 space-y-5">
+            {/* Left Narrative Box with Localized Text Scrim */}
+            <div className="lg:col-span-7 xl:col-span-6 space-y-5 p-5 sm:p-7 rounded-3xl bg-gradient-to-r from-[#081B21]/90 via-[#0B222A]/65 to-[#081B21]/20 backdrop-blur-[2px] max-w-2xl">
               {/* Highway Shield + Live HD Film Badge */}
               <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, x: -14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.55 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.1 }}
                 className="inline-flex flex-wrap items-center gap-2.5"
               >
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1C6E5A] border-2 border-[#FACC15] px-3 py-1 font-mono text-xs font-extrabold tracking-widest text-[#FACC15] shadow-md">
@@ -404,8 +706,8 @@ export function HeroSection({
               <motion.h1
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.06 }}
-                className="font-serif text-5xl sm:text-6xl lg:text-[78px] font-black tracking-tight text-[#FBF7EE] leading-[1.0] drop-shadow-2xl"
+                transition={{ duration: 0.7, delay: 0.2 }}
+                className="font-serif text-5xl sm:text-6xl lg:text-[76px] font-black tracking-tight text-[#FBF7EE] leading-[1.0] drop-shadow-2xl"
               >
                 Kashmir to{" "}
                 <span className="block italic font-bold text-[#F29F3D] mt-1">
@@ -416,8 +718,8 @@ export function HeroSection({
               <motion.p
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.14 }}
-                className="font-sans text-base sm:text-xl text-[#F6EFE0] max-w-xl leading-relaxed drop-shadow"
+                transition={{ duration: 0.7, delay: 0.3 }}
+                className="font-sans text-base sm:text-lg text-[#F6EFE0] max-w-xl leading-relaxed drop-shadow"
               >
                 Roll down the windows for 3,810 kilometres across 12 states, 14 iconic pit-stops, chai dhabas, mountain tunnels, and three converging oceans.
               </motion.p>
@@ -426,8 +728,8 @@ export function HeroSection({
               <motion.div
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, delay: 0.22 }}
-                className="flex flex-wrap items-center gap-3 pt-2"
+                transition={{ duration: 0.65, delay: 0.4 }}
+                className="flex flex-wrap items-center gap-3 pt-1"
               >
                 <a
                   href="#chapters"
@@ -455,7 +757,11 @@ export function HeroSection({
 
                 <button
                   type="button"
+                  data-action="replay-journey"
                   onClick={() => {
+                    setStage("video");
+                    setVideoReady(false);
+                    setIsPaused(false);
                     if (typeof window !== "undefined") {
                       window.dispatchEvent(new Event("nh44-replay-intro"));
                     }
@@ -463,47 +769,86 @@ export function HeroSection({
                   className="inline-flex items-center gap-2 rounded-full border border-[#FBF7EE]/35 bg-[#102A33]/70 hover:bg-[#102A33] px-4 py-3.5 font-sans text-sm font-semibold text-[#FBF7EE] backdrop-blur-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F29F3D]"
                 >
                   <RotateCcw className="h-4 w-4 text-[#F29F3D]" />
-                  <span>Replay Intro</span>
+                  <span>Replay Journey</span>
                 </button>
               </motion.div>
 
-              {/* Interactive Backdrop Reel Switcher + Video Play/Pause Control */}
-              <div className="pt-3 flex flex-wrap items-center gap-2.5">
-                {allowVideo && (
-                  <button
-                    type="button"
-                    onClick={() => setVideoPaused((p) => !p)}
-                    aria-label={videoPaused ? "Play background highway video" : "Pause background highway video"}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-[#FACC15]/60 bg-[#102A33]/80 text-[#FACC15] hover:bg-[#FACC15] hover:text-[#102A33] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
-                  >
-                    {videoPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                  </button>
-                )}
+              {/* Playback Sequence Controller & Journey Progress Indicator */}
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                {/* Single Elegant Play / Pause Toggle Button */}
+                <button
+                  type="button"
+                  data-action="toggle-play"
+                  onClick={() => setIsPaused((p) => !p)}
+                  aria-label={isPaused ? "Resume playback" : "Pause playback"}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#FACC15]/60 bg-[#102A33]/85 text-[#FACC15] hover:bg-[#FACC15] hover:text-[#102A33] transition-all hover:scale-105 active:scale-95 shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
+                >
+                  {isPaused ? <Play className="h-4 w-4 fill-current ml-0.5" /> : <Pause className="h-4 w-4 fill-current" />}
+                </button>
 
-                {HERO_BACKDROP_REEL.map((s, idx) => (
-                  <button
-                    key={s.src}
-                    type="button"
-                    onClick={() => {
-                      setSlideIdx(idx);
-                      setVideoPaused(false);
-                    }}
-                    aria-label={`Switch hero backdrop to ${s.caption}`}
-                    className={`h-2 rounded-full transition-all ${
-                      idx === slideIdx
-                        ? "w-9 bg-[#FACC15]"
-                        : "w-2.5 bg-[#FBF7EE]/45 hover:bg-[#FBF7EE]/80"
+                {/* Discreet Cinematic Location Caption */}
+                <div
+                  data-testid="hero-status-badge"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#F29F3D]/35 bg-[#102A33]/90 px-4 py-1.5 backdrop-blur-md shadow-sm"
+                >
+                  {stage === "video" || stage === "video1" || stage === "video2" ? (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-[#F29F3D] animate-pulse" />
+                      <span className="font-sans text-xs font-bold text-[#F29F3D]">NH44 Corridor</span>
+                      <span className="text-white/40 text-xs">—</span>
+                      <span className="font-sans text-xs font-medium text-[#F6EFE0]">Aerial Highway Spine</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-[#FACC15]" />
+                      <span className="font-sans text-xs font-bold text-[#FACC15]">Stop {FOURTEEN_CITY_SLIDES[photoIndex].order}/14</span>
+                      <span className="text-white/40 text-xs">·</span>
+                      <span className="font-sans text-xs font-medium text-[#F6EFE0]">
+                        {FOURTEEN_CITY_SLIDES[photoIndex].city} ({FOURTEEN_CITY_SLIDES[photoIndex].mile})
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {/* Subtle Animated Journey Progress Indicator */}
+                <div className="flex items-center gap-1.5 bg-[#102A33]/70 px-3 py-2 rounded-full border border-white/10 backdrop-blur-sm" title="Journey Phase Progress">
+                  <div
+                    title="Phase 1: NH44 Aerial Highway Corridor"
+                    className={`h-1.5 rounded-full transition-all duration-500 ${
+                      stage === "video" || stage === "video1" || stage === "video2" ? "w-8 bg-[#F29F3D] shadow-sm shadow-[#F29F3D]/50" : "w-3 bg-white/20"
                     }`}
                   />
-                ))}
-                <span className="ml-1 font-mono text-xs font-bold text-[#FACC15] bg-[#102A33]/80 px-2.5 py-0.5 rounded-full border border-[#F29F3D]/35 backdrop-blur-sm">
-                  {currentSlide.mile} · {currentSlide.caption}
-                </span>
+                  <div
+                    title="Phase 2: 14-Checkpoint Journey Photography"
+                    className={`h-1.5 rounded-full transition-all duration-500 ${
+                      stage === "photos" ? "w-10 bg-[#FACC15] shadow-sm shadow-[#FACC15]/50" : "w-3 bg-white/20"
+                    }`}
+                  />
+                </div>
+
+                {/* When in photo slideshow mode, show 14 city mini-dots */}
+                {stage === "photos" && (
+                  <div className="hidden sm:flex items-center gap-1 bg-[#102A33]/80 px-2.5 py-1.5 rounded-full border border-white/10 backdrop-blur-sm">
+                    {FOURTEEN_CITY_SLIDES.map((slide, idx) => (
+                      <button
+                        key={slide.stopId}
+                        type="button"
+                        data-city-dot={slide.stopId}
+                        onClick={() => { setStage("photos"); setPhotoIndex(idx); setIsPaused(false); }}
+                        title={`${slide.order < 10 ? '0' + slide.order : slide.order}. ${slide.city} (${slide.mile})`}
+                        aria-label={`Go to slide ${slide.city}`}
+                        className={`h-2 rounded-full transition-all duration-300 ${
+                          idx === photoIndex ? "w-5 bg-[#F29F3D]" : "w-1.5 bg-[#FBF7EE]/30 hover:bg-[#FBF7EE]/70"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Right Interactive Destination Polaroid Showcase (Cycles Distinct Corridor Snapshots!) */}
-            <div className="hidden lg:flex lg:col-span-5 flex-col items-end gap-4">
+            {/* Right Interactive Destination Polaroid Showcase (Flanked on Far Right, Preserving Open Road Center) */}
+            <div className="hidden lg:flex lg:col-span-5 xl:col-span-6 flex-col items-end gap-4">
               <motion.button
                 type="button"
                 onClick={() => {
@@ -513,11 +858,11 @@ export function HeroSection({
                     behavior: prefersReducedMotion ? "auto" : "smooth",
                   });
                 }}
-                initial={prefersReducedMotion ? false : { opacity: 0, rotate: 2, y: 16 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, rotate: 2, y: 18 }}
                 animate={{ opacity: 1, rotate: 2, y: 0 }}
                 whileHover={prefersReducedMotion ? undefined : { rotate: 0, scale: 1.025 }}
-                transition={{ duration: 0.6 }}
-                className="w-full max-w-sm text-left rounded-3xl bg-[#FBF7EE] p-4 shadow-[0_28px_60px_-15px_rgba(0,0,0,0.7)] border-2 border-[#F29F3D]/65 text-[#102A33] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
+                transition={{ duration: 0.75, delay: 0.45 }}
+                className="w-full max-w-[320px] text-left rounded-3xl bg-[#FBF7EE] p-3.5 shadow-[0_28px_60px_-15px_rgba(0,0,0,0.7)] border-2 border-[#F29F3D]/65 text-[#102A33] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#102A33]">
                   <AnimatePresence mode="wait">
@@ -533,31 +878,31 @@ export function HeroSection({
                         src={currentPolaroid.src}
                         alt={currentPolaroid.alt}
                         fill
-                        sizes="380px"
+                        sizes="320px"
                         className="object-cover"
                       />
                     </motion.div>
                   </AnimatePresence>
-                  <div className="absolute top-3 left-3 rounded-full bg-[#FACC15] px-3 py-1 font-mono text-xs font-extrabold text-[#102A33] shadow">
+                  <div className="absolute top-2.5 left-2.5 rounded-full bg-[#FACC15] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#102A33] shadow">
                     {currentPolaroid.mile} · {currentPolaroid.title}
                   </div>
-                  <div className="absolute bottom-3 right-3 rounded-full bg-[#102A33]/90 backdrop-blur-md px-3 py-1 font-sans text-xs font-bold text-[#FBF7EE] border border-[#F29F3D]/40">
+                  <div className="absolute bottom-2.5 right-2.5 rounded-full bg-[#102A33]/90 backdrop-blur-md px-2.5 py-0.5 font-sans text-[11px] font-bold text-[#FBF7EE] border border-[#F29F3D]/40">
                     {currentPolaroid.vibe}
                   </div>
                 </div>
-                <div className="mt-3.5 flex items-center justify-between gap-3 px-1">
+                <div className="mt-3 flex items-center justify-between gap-2 px-1">
                   <div className="min-w-0">
-                    <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#D95338]">
+                    <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-[#D95338]">
                       Active Expedition Rig
                     </span>
-                    <span className="block font-serif text-base font-bold text-[#102A33] truncate">
+                    <span className="block font-serif text-sm font-bold text-[#102A33] truncate">
                       {currentRideObj.label}
                     </span>
                   </div>
                   <VehicleGraphic
                     type={vehicle}
                     driving={!prefersReducedMotion}
-                    className="w-16 h-10 shrink-0"
+                    className="w-14 h-8 shrink-0"
                   />
                 </div>
               </motion.button>
@@ -571,7 +916,7 @@ export function HeroSection({
                     behavior: prefersReducedMotion ? "auto" : "smooth",
                   });
                 }}
-                className="inline-flex items-center gap-2 rounded-full bg-[#102A33]/75 backdrop-blur-md border border-white/20 px-4 py-1.5 font-mono text-[11px] font-bold text-[#FACC15] hover:bg-[#102A33] transition-colors mr-2"
+                className="inline-flex items-center gap-2 rounded-full bg-[#102A33]/80 backdrop-blur-md border border-white/20 px-4 py-1.5 font-mono text-[11px] font-bold text-[#FACC15] hover:bg-[#102A33] transition-colors mr-2"
               >
                 <span>Scroll to Cruise South</span>
                 <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
