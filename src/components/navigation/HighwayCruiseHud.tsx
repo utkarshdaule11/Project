@@ -87,6 +87,7 @@ export function HighwayCruiseHud({
             transition={{ duration: 0.28, ease: "easeOut" }}
             role="region"
             aria-label="Highway Cruise Companion"
+            data-testid="highway-cruise-hud"
             className="relative w-full max-w-3xl pointer-events-auto"
           >
             {/* Mini Live Highway Route Bar above HUD pill */}

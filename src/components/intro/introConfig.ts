@@ -7,10 +7,10 @@ export const INTRO_TIMING = {
   counterDuration: 2.0,
   landmarksStart: 0.35,
   landmarksDuration: 2.4,
-  titleFadeStart: 1.0,
-  autoCurtainDelay: 14.0,
-  curtainSlideDuration: 0.85,
-  curtainEase: [0.65, 0, 0.35, 1] as const,
+  titleFadeStart: 0.8,
+  videoDuration: 10.0,
+  curtainSlideDuration: 1.7,
+  curtainEase: [0.22, 1, 0.36, 1] as const,
   sessionKey: "bharat_highway_intro_v2",
 };
 
@@ -31,6 +31,7 @@ export const NH44_INTRO_MILESTONES: RouteMilestoneBadge[] = [
 
 export const INTRO_COPY = {
   ...introContent,
+  skipLabel: "Skip Intro",
   startWithAudioLabel: "Start Your Journey",
   startSilentLabel: "Enter Without Audio",
 };

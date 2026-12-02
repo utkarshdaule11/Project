@@ -11,53 +11,85 @@ interface IntroCurtainProps {
 }
 
 /**
- * Full-screen split curtain (z-[70] so Navbar never clips the intro odometer)
+ * Cinematic Intro-to-Homepage Reveal Curtain (z-[70])
+ * Replaces PowerPoint-style sliding split panels with a multi-layered
+ * cinematic cross-dissolve, atmospheric golden light sweep, and restrained camera drift.
  */
 export function IntroCurtain({ isExiting, onFinished, children }: IntroCurtainProps) {
   return (
-    <div
-      className="fixed inset-0 z-[70] overflow-hidden"
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-label="National Highway 44 Expedition Introduction"
+      initial={{ opacity: 1, scale: 1 }}
+      animate={
+        isExiting
+          ? {
+              opacity: 0,
+              scale: 1.025,
+              transition: {
+                duration: INTRO_TIMING.curtainSlideDuration,
+                ease: INTRO_TIMING.curtainEase,
+              },
+            }
+          : { opacity: 1, scale: 1 }
+      }
+      onAnimationComplete={() => {
+        if (isExiting) onFinished();
+      }}
+      className={`fixed inset-0 z-[70] overflow-hidden bg-[#091C23] ${
+        isExiting ? "pointer-events-none" : "pointer-events-auto"
+      }`}
     >
-      {/* Left Split Curtain Panel */}
+      {/* 1. Underlying Cinematic Intro Content (Video, Title, Controls) */}
       <motion.div
-        initial={{ x: "0%" }}
-        animate={isExiting ? { x: "-100%" } : { x: "0%" }}
-        transition={{
-          duration: INTRO_TIMING.curtainSlideDuration,
-          ease: INTRO_TIMING.curtainEase,
-        }}
-        onAnimationComplete={() => {
-          if (isExiting) onFinished();
-        }}
-        className="absolute top-0 bottom-0 left-0 w-1/2 bg-gradient-to-br from-[#0B2027] via-[#102A33] to-[#173E4B] border-r border-[#F29F3D]/35 shadow-2xl z-10"
-      />
-
-      {/* Right Split Curtain Panel */}
-      <motion.div
-        initial={{ x: "0%" }}
-        animate={isExiting ? { x: "100%" } : { x: "0%" }}
-        transition={{
-          duration: INTRO_TIMING.curtainSlideDuration,
-          ease: INTRO_TIMING.curtainEase,
-        }}
-        className="absolute top-0 bottom-0 right-0 w-1/2 bg-gradient-to-bl from-[#0B2027] via-[#102A33] to-[#173E4B] border-l border-[#F29F3D]/35 shadow-2xl z-10"
-      />
-
-      {/* Sunburst Horizon Glow & Content */}
-      <motion.div
-        animate={isExiting ? { opacity: 0 } : { opacity: 1 }}
-        transition={{ duration: 0.28 }}
-        className="relative z-20 w-full h-full"
+        animate={
+          isExiting
+            ? { opacity: 0.15, filter: "brightness(0.9)" }
+            : { opacity: 1, filter: "brightness(1)" }
+        }
+        transition={{ duration: 0.75, ease: "easeOut" }}
+        className="relative z-10 w-full h-full"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(242,159,61,0.22)_0%,rgba(217,83,56,0.08)_35%,rgba(11,32,39,0)_72%)]"
-        />
         {children}
       </motion.div>
-    </div>
+
+      {/* 2. Restrained Golden Light Sweep (Simulates Sunrise Glow along the Highway Horizon) */}
+      <motion.div
+        aria-hidden="true"
+        initial={{ opacity: 0, x: "-35%" }}
+        animate={
+          isExiting
+            ? {
+                opacity: [0, 0.45, 0.2, 0],
+                x: ["-35%", "20%", "65%"],
+                transition: {
+                  duration: INTRO_TIMING.curtainSlideDuration,
+                  ease: [0.4, 0, 0.2, 1],
+                },
+              }
+            : { opacity: 0 }
+        }
+        className="pointer-events-none absolute inset-y-0 w-3/4 bg-[radial-gradient(ellipse_at_center,rgba(250,204,21,0.28)_0%,rgba(242,159,61,0.14)_45%,rgba(9,28,35,0)_75%)] blur-2xl z-20"
+      />
+
+      {/* 3. Soft Atmospheric Horizon Dissolve Veil */}
+      <motion.div
+        aria-hidden="true"
+        initial={{ opacity: 0 }}
+        animate={
+          isExiting
+            ? {
+                opacity: [0, 0.4, 0],
+                transition: {
+                  duration: INTRO_TIMING.curtainSlideDuration * 0.85,
+                  ease: "easeInOut",
+                },
+              }
+            : { opacity: 0 }
+        }
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081B21]/80 via-[#102A33]/30 to-transparent z-30"
+      />
+    </motion.div>
   );
 }
